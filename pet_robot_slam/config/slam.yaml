@@ -1,0 +1,120 @@
+slam_toolbox:
+  ros__parameters:
+
+    # Plugin params
+    solver_plugin: solver_plugins::CeresSolver
+    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
+    ceres_preconditioner: SCHUR_JACOBI
+    ceres_trust_strategy: LEVENBERG_MARQUARDT
+    ceres_dogleg_type: TRADITIONAL_DOGLEG
+    ceres_loss_function: None
+
+    # ROS Parameters
+    # NOTE: verify these three against your actual TF tree
+    # (ros2 run rqt_tf_tree rqt_tf_tree) before trusting anything else here.
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_footprint
+    scan_topic: /scan
+    use_map_saver: true
+    mode: mapping
+    use_sim_time: false
+
+    # --- Removed the "lifelong" parameter block from your original file ---
+    # These (lifelong_search_use_tree, lifelong_minimum_score, etc.) only
+    # apply when mode is set to "lifelong", not "mapping". Leaving them in
+    # is harmless but they were dead config doing nothing -- removed for
+    # clarity. Re-add this block only if you switch mode to "lifelong"
+    # later (continuously updating a saved map over multiple sessions).
+
+    debug_logging: false
+    throttle_scans: 1
+    transform_publish_period: 0.02   # if 0, never publishes odometry
+
+    # CHANGED: 5.0 -> 2.0
+    # Refreshes the published /map more often, useful while you're actively
+    # tuning and watching RViz. Raise back toward 5.0 once things look good
+    # if you want to save a bit of CPU during normal operation.
+    map_update_interval: 2.0
+
+    resolution: 0.05
+    restamp_tf: false
+
+    # CHANGED: verify against your LiDAR's real datasheet range/blind zone,
+    # these are placeholders carried over from the default template.
+    min_laser_range: 0.12
+    max_laser_range: 8.0
+
+    minimum_time_interval: 0.5
+
+    # CHANGED: 0.2 -> 0.5
+    # This is likely your single biggest fix. Your setup splits odometry
+    # (ESP32 via micro-ROS agent) and LiDAR (Pi5) across two processes with
+    # their own timing. The stock 0.2s timeout is tuned for a single-board
+    # setup where transforms are always fresh -- on a micro-ROS bridge,
+    # transforms can arrive slightly late, causing slam_toolbox to either
+    # drop the scan or match it against a stale pose. Both show up as
+    # doubled/ghosted walls or a warped map.
+    transform_timeout: 0.5
+
+    # CHANGED: 10.0 -> 30.0
+    # Keeps a longer history of transforms available, so a late-arriving
+    # transform (again, micro-ROS latency) is still there to be found
+    # instead of already discarded.
+    tf_buffer_duration: 30.0
+
+    stack_size_to_use: 40000000
+
+    # General Parameters
+    use_scan_matching: true
+    use_scan_barycenter: true
+
+    # CHANGED: 0.5 -> 0.15 (both distance and heading)
+    # Your robot is small and likely operating in tight indoor spaces
+    # (hallways, around furniture). The stock 0.5m / 0.5rad (~28.6deg)
+    # thresholds mean slam_toolbox only updates the map after fairly large
+    # moves -- fine for a big robot in an open warehouse, too coarse for a
+    # small car navigating a room. Lowering this means more frequent,
+    # finer-grained map updates.
+    minimum_travel_distance: 0.15
+    minimum_travel_heading: 0.15
+
+    check_min_dist_and_heading_precisely: false
+    scan_buffer_size: 10
+    scan_buffer_maximum_scan_distance: 10.0
+    link_match_minimum_response_fine: 0.1
+    link_scan_maximum_distance: 1.5
+    loop_search_maximum_distance: 3.0
+    do_loop_closing: true
+    loop_match_minimum_chain_size: 10
+    loop_match_maximum_variance_coarse: 3.0
+    loop_match_minimum_response_coarse: 0.35
+    loop_match_minimum_response_fine: 0.45
+
+    # Correlation Parameters - Correlation Parameters
+    correlation_search_space_dimension: 0.5
+    correlation_search_space_resolution: 0.01
+    correlation_search_space_smear_deviation: 0.1
+
+    # Correlation Parameters - Loop Closure Parameters
+    loop_search_space_dimension: 8.0
+    loop_search_space_resolution: 0.05
+    loop_search_space_smear_deviation: 0.03
+
+    # Scan Matcher Parameters
+    distance_variance_penalty: 0.5
+    angle_variance_penalty: 1.0
+
+    fine_search_angle_offset: 0.00349
+    coarse_search_angle_offset: 0.349
+    coarse_angle_resolution: 0.0349
+    minimum_angle_penalty: 0.9
+    minimum_distance_penalty: 0.5
+    use_response_expansion: true
+    min_pass_through: 2
+    occupancy_threshold: 0.1
+
+    qos_overrides:
+      /scan:
+        subscription:
+          reliability: RELIABLE  # keep -- must match your LiDAR driver's publisher QoS
